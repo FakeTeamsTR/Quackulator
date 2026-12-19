@@ -57,16 +57,16 @@
 			min-height: clamp(4rem, 12vh, 6rem);
 			margin-bottom: 1rem;
 		}
-		.calc-buttons {
+		.calculator-buttons {
 			width: 100%;
 		}
-		.calc-button-row {
+		.calculator-button-row {
 			display: flex;
 			justify-content: space-between;
 			gap: clamp(0.3rem, 1.5vw, 0.75rem);
 			margin: clamp(0.5rem, 2vh, 1rem) 0;
 		}
-		.calc-button {
+		.calculator-button {
 			backdrop-filter: blur(5.5px);
 			-webkit-backdrop-filter: blur(5.5px);
 			background: rgba(255, 255, 255, 0.75);
@@ -80,22 +80,22 @@
 			font-size: clamp(1rem, 4vw, 1.5rem);
 			height: clamp(2.8rem, 10vh, 4.3rem);
 		}
-		.calc-button:last-child {
+		.calculator-button:last-child {
 			color: #ffffff;
 			background: #e68405;
 		}
-		.calc-button:hover {
+		.calculator-button:hover {
 			background-color: inherit;
 		}
-		.calc-button:last-child:hover {
+		.calculator-button:last-child:hover {
 			background-color: inherit;
 			color: inherit;
 		}
-		.calc-button:last-child:active {
+		.calculator-button:last-child:active {
 			background-color: #ffef78;
 			color: inherit;
 		}
-		.calc-button:active {
+		.calculator-button:active {
 			background-color: #ffef78;
 		}
 		.double {
@@ -116,10 +116,10 @@
 				padding: 0.75rem;
 				margin-bottom: 0.5rem;
 			}
-			.calc-button-row {
+			.calculator-button-row {
 				margin: 0.4rem 0;
 			}
-			.calc-button {
+			.calculator-button {
 				height: clamp(2rem, 9vh, 3rem);
 			}
 		}
@@ -127,10 +127,10 @@
 			.wrapper {
 				padding: 0.6rem;
 			}
-			.calc-button-row {
+			.calculator-button-row {
 				gap: 0.3rem;
 			}
-			.calc-button {
+			.calculator-button {
 				border-radius: 0.6rem;
 			}
 		}
@@ -141,68 +141,73 @@
 		<section class="screen">
 			0
 		</section>
-		<section class="calc-buttons">
-			<div class="calc-button-row">
-				<button class="calc-button double">
+		<section class="calculator-buttons">
+			<div class="calculator-button-row">
+				<button id="priority-toggle" class="calculator-button">
+					Priority: Off
+				</button>
+			</div>
+			<div class="calculator-button-row">
+				<button class="calculator-button double">
 					C
 				</button>
-				<button class="calc-button">
+				<button class="calculator-button">
 					&larr;
 				</button>
-				<button class="calc-button">
+				<button class="calculator-button">
 					&divide;
 				</button>
 			</div>
-			<div class="calc-button-row">
-				<button class="calc-button">
+			<div class="calculator-button-row">
+				<button class="calculator-button">
 					7
 				</button>
-				<button class="calc-button">
+				<button class="calculator-button">
 					8
 				</button>
-				<button class="calc-button">
+				<button class="calculator-button">
 					9
 				</button>
-				<button class="calc-button">
+				<button class="calculator-button">
 					&times;
 				</button>
 			</div>
-			<div class="calc-button-row">
-				<button class="calc-button">
+			<div class="calculator-button-row">
+				<button class="calculator-button">
 					4
 				</button>
-				<button class="calc-button">
+				<button class="calculator-button">
 					5
 				</button>
-				<button class="calc-button">
+				<button class="calculator-button">
 					6
 				</button>
-				<button class="calc-button">
+				<button class="calculator-button">
 					&minus;
 				</button>
 			</div>
-			<div class="calc-button-row">
-				<button class="calc-button">
+			<div class="calculator-button-row">
+				<button class="calculator-button">
 					1
 				</button>
-				<button class="calc-button">
+				<button class="calculator-button">
 					2
 				</button>
-				<button class="calc-button">
+				<button class="calculator-button">
 					3
 				</button>
-				<button class="calc-button">
+				<button class="calculator-button">
 					&plus;
 				</button>
 			</div>
-			<div class="calc-button-row">
-				<button class="calc-button double">
+			<div class="calculator-button-row">
+				<button class="calculator-button double">
 					0
 				</button>
-				<button class="calc-button">
+				<button class="calculator-button">
 					.
 				</button>
-				<button class="calc-button">
+				<button class="calculator-button">
 					&equals;
 				</button>
 			</div>
@@ -211,11 +216,37 @@
 
 	<script>
 		let runningTotal = 0;
-		let buffer = "0";
+		let buffer = '0';
 		let previousOperator = null;
 		let isQuack = false;
+		let waitingForNewNumber = false;
+		let usePriority = false;
+		let expressionTokens = [];
 
 		const screen = document.querySelector('.screen');
+		const priorityToggle = document.getElementById('priority-toggle');
+
+		function resetState(){
+			buffer = '0';
+			runningTotal = 0;
+			previousOperator = null;
+			isQuack = false;
+			waitingForNewNumber = false;
+			expressionTokens = [];
+		}
+
+		function showQuack(){
+			resetState();
+			buffer = 'Quack!';
+		}
+
+		function formatResult(value){
+			return parseFloat(value.toFixed(10)).toString();
+		}
+
+		function updateScreen(){
+			screen.innerText = buffer;
+		}
 
 		function buttonClick(value){
 			if(isNaN(value)){
@@ -223,14 +254,43 @@
 			}else{
 				handleNumber(value);
 			}
-			screen.innerText = buffer;
+			updateScreen();
 		}
 
-		function showQuack(){
-			buffer = 'Quack!';
-			runningTotal = 0;
-			previousOperator = null;
-			isQuack = false;
+		function evaluateWithPriority(tokens){
+			const highPriority = [];
+			let i = 0;
+
+			while(i < tokens.length){
+				const token = tokens[i];
+				if(token === '×' || token === '÷'){
+					const left = highPriority.pop();
+					const right = tokens[i + 1];
+					if(token === '÷' && right === 0){
+						isQuack = true;
+						return 0;
+					}
+					const result = token === '×' ? left * right : left / right;
+					highPriority.push(result);
+					i += 2;
+				}else{
+					highPriority.push(token);
+					i += 1;
+				}
+			}
+
+			let total = highPriority[0];
+			for(let j = 1; j < highPriority.length; j += 2){
+				const operator = highPriority[j];
+				const right = highPriority[j + 1];
+				if(operator === '+'){
+					total += right;
+				}else if(operator === '−'){
+					total -= right;
+				}
+			}
+
+			return total;
 		}
 
 		function handleSymbol(symbol){
@@ -239,27 +299,15 @@
 			}
 			switch(symbol){
 				case 'C':
-					buffer = '0';
-					runningTotal = 0;
-					previousOperator = null;
+					resetState();
 					break;
 				case '=':
-					if(previousOperator === null){
-						return
-					}
-					if(buffer === '-'){
-						return;
-					}
-					flushOperation(parseFloat(buffer));
-					if(isQuack){
-						showQuack();
-						break;
-					}
-					previousOperator = null;
-					buffer = parseFloat(runningTotal.toFixed(10)).toString();
-					runningTotal = 0;
+					handleEquals();
 					break;
 				case '←':
+					if(waitingForNewNumber){
+						return;
+					}
 					if(buffer.length === 1 || (buffer.length === 2 && buffer[0] === '-')){
 						buffer = '0';
 					}else{
@@ -267,7 +315,10 @@
 					}
 					break;
 				case '.':
-					if(buffer === '-'){
+					if(waitingForNewNumber){
+						buffer = '0.';
+						waitingForNewNumber = false;
+					}else if(buffer === '-'){
 						buffer = '-0.';
 					}else if(!buffer.includes('.')){
 						buffer += '.';
@@ -282,19 +333,95 @@
 			}
 		}
 
-		function handleMath(symbol){
+		function handleEquals(){
 			if(buffer === '-'){
 				return;
 			}
-			if(buffer === '0'){
-				if(symbol === '−'){
-					buffer = '-';
+
+			if(usePriority){
+				if(expressionTokens.length === 0){
+					return;
+				}
+				const currentNumber = parseFloat(buffer);
+				const finalTokens = waitingForNewNumber
+					? expressionTokens.slice(0, -1)
+					: expressionTokens.concat(currentNumber);
+
+				if(finalTokens.length === 0){
+					return;
+				}
+
+				const result = evaluateWithPriority(finalTokens);
+				if(isQuack){
+					showQuack();
+					return;
+				}
+				expressionTokens = [];
+				previousOperator = null;
+				runningTotal = 0;
+				waitingForNewNumber = true;
+				buffer = formatResult(result);
+				return;
+			}
+
+			if(previousOperator === null){
+				return;
+			}
+			flushOperation(parseFloat(buffer));
+			if(isQuack){
+				showQuack();
+				return;
+			}
+			previousOperator = null;
+			waitingForNewNumber = true;
+			buffer = formatResult(runningTotal);
+			runningTotal = 0;
+		}
+
+		function handleMath(symbol){
+			if(buffer === '-'){
+				if(previousOperator !== null || expressionTokens.length > 0){
+					if(usePriority){
+						expressionTokens[expressionTokens.length - 1] = symbol;
+					}else{
+						previousOperator = symbol;
+					}
+					buffer = '0';
+					waitingForNewNumber = true;
 				}
 				return;
 			}
+
+			if(waitingForNewNumber && (previousOperator !== null || expressionTokens.length > 0)){
+				if(symbol === '−'){
+					buffer = '-';
+					waitingForNewNumber = false;
+					return;
+				}
+				if(usePriority){
+					expressionTokens[expressionTokens.length - 1] = symbol;
+				}else{
+					previousOperator = symbol;
+				}
+				return;
+			}
+
+			if(buffer === '0' && previousOperator === null && expressionTokens.length === 0 && symbol === '−'){
+				buffer = '-';
+				waitingForNewNumber = false;
+				return;
+			}
+
 			const floatBuffer = parseFloat(buffer);
 
-			if(runningTotal === 0){
+			if(usePriority){
+				expressionTokens.push(floatBuffer, symbol);
+				previousOperator = symbol;
+				waitingForNewNumber = true;
+				return;
+			}
+
+			if(previousOperator === null){
 				runningTotal = floatBuffer;
 			}else{
 				flushOperation(floatBuffer);
@@ -304,7 +431,7 @@
 				}
 			}
 			previousOperator = symbol;
-			buffer = '0';
+			waitingForNewNumber = true;
 		}
 
 		function flushOperation(floatBuffer){
@@ -324,16 +451,36 @@
 		}
 
 		function handleNumber(numberString){
-			if(buffer === "0" || buffer === 'Quack!'){
+			if(buffer === 'Quack!'){
+				resetState();
 				buffer = numberString;
-			}else if(buffer === "-0"){
+				return;
+			}
+			if(waitingForNewNumber){
+				buffer = numberString;
+				waitingForNewNumber = false;
+				return;
+			}
+			if(buffer === '0'){
+				buffer = numberString;
+			}else if(buffer === '-0'){
 				buffer = '-' + numberString;
 			}else{
 				buffer += numberString;
 			}
 		}
 
+		function togglePriorityMode(){
+			usePriority = !usePriority;
+			priorityToggle.innerText = usePriority ? 'Priority: On' : 'Priority: Off';
+			resetState();
+			updateScreen();
+		}
+
 		function keyboardInput(event){
+			if(event.repeat){
+				return;
+			}
 			const key = event.key;
 
 			if(/^[0-9]$/.test(key)){
@@ -345,35 +492,28 @@
 				case '+':
 					buttonClick('+');
 					break;
-
 				case '-':
 					buttonClick('−');
 					break;
-
 				case '*':
 					buttonClick('×');
 					break;
-
 				case '/':
 					event.preventDefault();
 					buttonClick('÷');
 					break;
-
 				case '.':
 				case ',':
 					buttonClick('.');
 					break;
-
 				case 'Enter':
 				case '=':
 					event.preventDefault();
 					buttonClick('=');
 					break;
-
 				case 'Backspace':
 					buttonClick('←');
 					break;
-
 				case 'Escape':
 					buttonClick('C');
 					break;
@@ -381,10 +521,14 @@
 		}
 
 		function init(){
-			document.querySelector('.calc-buttons').addEventListener('click', function(event){
-				if(event.target.tagName === 'BUTTON'){
-					buttonClick(event.target.innerText.trim());
+			priorityToggle.addEventListener('click', togglePriorityMode);
+
+			document.querySelector('.calculator-buttons').addEventListener('click', function(event){
+				const button = event.target.closest('button');
+				if(!button || button.id === 'priority-toggle'){
+					return;
 				}
+				buttonClick(button.innerText.trim());
 			});
 
 			document.addEventListener('keydown', keyboardInput);
